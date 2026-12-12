@@ -2,7 +2,7 @@
     "id": "backup-scheduler",
     "name": "Automatic Backups (S3 & Local)",
     "author": "Refrigerator",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Schedule automated custom backup migrations to S3 backup hosts.",
     "category": "plugin",
     "namespace": "BackupScheduler",

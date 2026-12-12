@@ -39,8 +39,8 @@ class BackupMigrationService
     private const WINGS_LIST_TIMEOUT_SECONDS = 120;
     private const WINGS_LIST_ATTEMPTS = 3;
     public const TEMP_FILE_PREFIX = 'backup-scheduler-';
-    private const RUSTFS_INTERNAL_ENDPOINT = 'http://rustfs:9000';
-    private const DUAL_WAIT_TIMEOUT_SECONDS = 600;
+    /** Local copies this plugin writes are named "<uuid>-<name>"; retention only ever prunes files like that. */
+    private const LOCAL_BACKUP_NAME_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i';
 
     private RunProgress $progress;
 
@@ -363,6 +363,10 @@ class BackupMigrationService
 
         $currentChdir = null;
         foreach ($tarEntries as $item) {
+            // A member name starting with "-" would be read by tar as an option (e.g. --to-command).
+            if ($item['entry'] === '' || str_starts_with($item['entry'], '-')) {
+                throw new RuntimeException("Refusing to archive the path '{$item['entry']}': folder names may not start with '-'.");
+            }
             if ($item['chdir'] !== $currentChdir) {
                 $command[] = '-C';
                 $command[] = $item['chdir'];
@@ -514,7 +518,7 @@ class BackupMigrationService
             $initiated[] = "Local ({$localBackup->uuid})";
 
             if ($s3Host instanceof BackupHost) {
-                $this->waitForBackupCompletion($localBackup, self::DUAL_WAIT_TIMEOUT_SECONDS, 'Wings creating local backup');
+                $this->waitForBackupCompletion($localBackup, $this->wingsBackupTimeout(), 'Wings creating local backup');
                 $localBackup->refresh();
 
                 if ($localBackup->completed_at === null || !$localBackup->is_successful) {
@@ -547,7 +551,7 @@ class BackupMigrationService
 
     /**
      * Download a completed Wings backup archive to the panel and upload it to S3 via the
-     * panel-reachable endpoint (e.g. `http://rustfs:9000`), creating a temporary Wings backup
+     * panel-reachable endpoint (e.g. `http://minio:9000`), creating a temporary Wings backup
      * first when running in `s3_only` mode.
      *
      * S3 backups are intentionally NOT recorded in Pelican's `backups` table so they do not
@@ -585,7 +589,7 @@ class BackupMigrationService
             $sourceWingsBackup = $this->initiateNodeBackup($server, $tempWingsHost, "{$schedule->name} (S3 Staging)", $ignoredFiles);
             $createdTempWingsBackup = true;
 
-            $this->waitForBackupCompletion($sourceWingsBackup, self::DUAL_WAIT_TIMEOUT_SECONDS, 'Wings creating staging backup');
+            $this->waitForBackupCompletion($sourceWingsBackup, $this->wingsBackupTimeout(), 'Wings creating staging backup');
             $sourceWingsBackup->refresh();
 
             if ($sourceWingsBackup->completed_at === null || !$sourceWingsBackup->is_successful) {
@@ -995,8 +999,8 @@ class BackupMigrationService
     }
 
     /**
-     * Resolve the endpoint reachable from inside the panel container, falling back to
-     * `http://rustfs:9000` when the configured endpoint is unreachable from the container.
+     * Resolve the endpoint reachable from inside the panel container, falling back to the optional
+     * `backup-scheduler.fallback_s3_endpoint` when the configured endpoint is unreachable from the container.
      */
     private function resolvePanelEndpoint(?string $endpoint, ?string $internalEndpoint): ?string
     {
@@ -1012,11 +1016,17 @@ class BackupMigrationService
             return $endpoint;
         }
 
-        if ($this->isEndpointReachable(self::RUSTFS_INTERNAL_ENDPOINT)) {
-            return self::RUSTFS_INTERNAL_ENDPOINT;
+        $fallback = $this->nonEmptyOrNull(config('backup-scheduler.fallback_s3_endpoint'));
+        if ($fallback !== null && $this->isEndpointReachable($fallback)) {
+            return $fallback;
         }
 
         return $endpoint;
+    }
+
+    private function wingsBackupTimeout(): int
+    {
+        return max(60, (int) config('backup-scheduler.wings_backup_timeout', 600));
     }
 
     private function isEndpointReachable(string $url): bool
@@ -1416,7 +1426,7 @@ class BackupMigrationService
                 continue;
             }
             $path = rtrim($dir, '/') . '/' . $entry;
-            if (is_file($path)) {
+            if (is_file($path) && !is_link($path) && preg_match(self::LOCAL_BACKUP_NAME_PATTERN, $entry) === 1) {
                 $mtime = filemtime($path);
                 $files[] = [
                     'path' => $path,

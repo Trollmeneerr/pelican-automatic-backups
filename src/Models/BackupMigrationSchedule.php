@@ -9,7 +9,10 @@ use App\Models\Server;
 use Carbon\Carbon;
 use Cron\CronExpression;
 use DateTimeInterface;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -28,6 +31,8 @@ class BackupMigrationSchedule extends Model
     public const S3_SOURCE_CUSTOM = 'custom';
 
     protected $table = 'backup_migration_schedules';
+
+    protected $hidden = ['custom_s3_secret'];
 
     protected $fillable = [
         'name',
@@ -77,6 +82,27 @@ class BackupMigrationSchedule extends Model
             'last_run_at' => 'datetime',
             'next_run_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The custom S3 secret is stored encrypted with the panel's APP_KEY. Values saved by older versions
+     * are still plain text; they are read as-is and encrypted the next time the schedule is saved.
+     */
+    protected function customS3Secret(): Attribute
+    {
+        return Attribute::make(
+            get: static function (?string $value): ?string {
+                if ($value === null || $value === '') {
+                    return $value;
+                }
+                try {
+                    return Crypt::decryptString($value);
+                } catch (DecryptException) {
+                    return $value;
+                }
+            },
+            set: static fn (?string $value): ?string => $value === null || $value === '' ? $value : Crypt::encryptString($value),
+        );
     }
 
     protected static function booted(): void

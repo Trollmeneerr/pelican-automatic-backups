@@ -55,6 +55,47 @@ class BackupMigrationScheduleResource extends Resource
 
     protected static ?string $navigationLabel = 'Backup Schedules';
 
+    /**
+     * Schedules can read, copy and delete any file the panel can reach and send it to any S3 bucket,
+     * so only root admins may see or manage them (not admins with a limited role).
+     */
+    public static function isRootAdmin(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && method_exists($user, 'isRootAdmin') && $user->isRootAdmin();
+    }
+
+    public static function canAccess(): bool
+    {
+        return self::isRootAdmin();
+    }
+
+    public static function canViewAny(): bool
+    {
+        return self::isRootAdmin();
+    }
+
+    public static function canCreate(): bool
+    {
+        return self::isRootAdmin();
+    }
+
+    public static function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return self::isRootAdmin();
+    }
+
+    public static function canDelete(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return self::isRootAdmin();
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return self::isRootAdmin();
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
@@ -220,14 +261,14 @@ class BackupMigrationScheduleResource extends Resource
 
                             TextInput::make('s3_internal_endpoint')
                                 ->label('Internal endpoint override')
-                                ->placeholder('http://rustfs:9000')
+                                ->placeholder('http://minio:9000')
                                 ->helperText('Only needed if the panel container can\'t reach the host\'s public endpoint.')
                                 ->maxLength(512)
                                 ->visible($isHostS3),
 
                             TextInput::make('custom_s3_endpoint')
                                 ->label('Endpoint')
-                                ->placeholder('http://100.93.69.42:9000')
+                                ->placeholder('https://s3.example.com')
                                 ->maxLength(512)
                                 ->visible($isCustomS3),
 
@@ -260,18 +301,22 @@ class BackupMigrationScheduleResource extends Resource
                                 ->label('Secret access key')
                                 ->password()
                                 ->revealable()
+                                // Never send the stored secret back to the browser; leave empty to keep it.
+                                ->formatStateUsing(static fn (): ?string => null)
+                                ->dehydrated(static fn (?string $state): bool => filled($state))
+                                ->placeholder(static fn (?BackupMigrationSchedule $record): ?string => filled($record?->getRawOriginal('custom_s3_secret')) ? 'Saved (leave empty to keep it)' : null)
                                 ->visible($isCustomS3)
-                                ->required($isCustomS3),
+                                ->required(static fn (Get $get, ?BackupMigrationSchedule $record): bool => $isCustomS3($get) && blank($record?->getRawOriginal('custom_s3_secret'))),
 
                             TextInput::make('custom_s3_internal_endpoint')
                                 ->label('Internal endpoint override')
-                                ->placeholder('http://rustfs:9000')
+                                ->placeholder('http://minio:9000')
                                 ->maxLength(512)
                                 ->visible($isCustomS3),
 
                             Toggle::make('custom_s3_use_path_style')
                                 ->label('Path-style URLs')
-                                ->helperText('Required by most self-hosted S3 servers (MinIO, RustFS).')
+                                ->helperText('Required by most self-hosted S3 servers (e.g. MinIO, Garage, RustFS).')
                                 ->default(true)
                                 ->visible($isCustomS3),
                         ])

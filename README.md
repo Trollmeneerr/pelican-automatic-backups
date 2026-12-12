@@ -37,3 +37,18 @@ You need admin access to your Pelican panel.
 ### Updating
 
 Use the same steps with the newest version. Your settings are kept.
+
+## Who can use it
+
+Only **root admins** can see and manage backup schedules. Schedules can read and copy any folder on the panel machine, so admins with a limited role can't open this page.
+
+## Settings for your setup
+
+Everything works without changes. If you need to adjust something, add these lines to the panel's `.env` file, then restart the panel.
+
+| Setting | What it does | Default |
+|---|---|---|
+| `BACKUP_SCHEDULER_WINGS_TIMEOUT` | How long to wait for a game server backup to finish, in seconds. Raise it for very large servers. | `600` |
+| `BACKUP_SCHEDULER_FALLBACK_S3_ENDPOINT` | Storage address to try when the panel can't reach your backup host's normal address, for example a storage container on the same machine (`http://minio:9000`). | off |
+
+You can also set an **internal endpoint** for each schedule on its storage settings.
