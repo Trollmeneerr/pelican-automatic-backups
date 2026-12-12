@@ -29,7 +29,7 @@ You need admin access to your Pelican panel.
 
 ### Option 2: Install from a zip file
 
-1. On this GitHub page, click the green **Code** button and choose **Download ZIP**.
+1. [**Download the latest release**](https://github.com/Trollmeneerr/pelican-automatic-backups/releases/latest) and pick the `backup-scheduler-v….zip` file under **Assets**.
 2. In Pelican, open **Admin → Plugins** and click **Import from File**.
 3. Pick the zip you downloaded (no need to unzip it).
 4. Find the plugin in the list, click **Install**, then **Enable**.
