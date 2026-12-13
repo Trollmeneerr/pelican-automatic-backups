@@ -6,6 +6,7 @@ namespace BackupScheduler\Filament\Admin\Resources\BackupMigrationScheduleResour
 
 use BackupScheduler\Filament\Admin\Resources\BackupMigrationScheduleResource;
 use BackupScheduler\Models\BackupMigrationSchedule;
+use BackupScheduler\Support\LabeledActions;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -35,9 +36,9 @@ class EditBackupMigrationSchedule extends EditRecord
 
     protected function getHeaderActions(): array
     {
-        return [
+        return LabeledActions::header([
             DeleteAction::make(),
-        ];
+        ]);
     }
 
     protected function getFormActions(): array

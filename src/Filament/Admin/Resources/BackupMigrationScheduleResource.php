@@ -12,6 +12,7 @@ use Closure;
 use Cron\CronExpression;
 use BackupScheduler\Models\BackupScheduleRun;
 use BackupScheduler\Services\BackgroundRunner;
+use BackupScheduler\Support\LabeledActions;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -510,7 +511,7 @@ class BackupMigrationScheduleResource extends Resource
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close'),
 
-                ActionGroup::make([
+                LabeledActions::menu(ActionGroup::make([
                     Action::make('runNow')
                         ->label('Run now')
                         ->icon('heroicon-o-play')
@@ -547,7 +548,7 @@ class BackupMigrationScheduleResource extends Resource
 
                     EditAction::make(),
                     DeleteAction::make(),
-                ]),
+                ])),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make(),
